@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Corner Rounder
+Comment=Round your screen's corners with an overlay
+Comment[es]=Redondea las esquinas de tu pantalla con una superposición
+Exec=corner-rounder --autostart
+Icon=corner-rounder
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,84 @@
+# Spanish translation for corner-rounder.
+# Copyright (C) 2026 Deepin en Español
+# This file is distributed under the same license as the corner-rounder package.
+# Eli Linares <soporte@deepinenespaol.org>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: corner-rounder 1.0.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-27 14:55+0000\n"
+"PO-Revision-Date: 2026-09-27 14:55+0000\n"
+"Last-Translator: Eli Linares <soporte@deepinenespaol.org>\n"
+"Language-Team: Spanish <soporte@deepinenespaol.org>\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: corner-rounder:385 corner-rounder:424
+msgid "Round your screen's corners with a click-through overlay."
+msgstr ""
+"Redondea las esquinas de tu pantalla con una superposición transparente a "
+"los clics."
+
+#: corner-rounder:386
+msgid "Created by Eli Linares for Deepin En Español"
+msgstr "Creado por Eli Linares para Deepin En Español"
+
+#: corner-rounder:403
+msgid "Corner Rounder Settings"
+msgstr "Configuración de Corner Rounder"
+
+#: corner-rounder:431
+msgid "Enable rounded corners"
+msgstr "Activar esquinas redondeadas"
+
+#: corner-rounder:441
+msgid "Corner radius (px)"
+msgstr "Radio de la esquina (px)"
+
+#: corner-rounder:455
+msgid "Mask opacity"
+msgstr "Opacidad de la máscara"
+
+#: corner-rounder:470
+msgid "Mask color"
+msgstr "Color de la máscara"
+
+#: corner-rounder:485
+msgid "Start automatically on login"
+msgstr "Iniciar automáticamente al iniciar sesión"
+
+#: corner-rounder:498
+msgid "Reset to Defaults"
+msgstr "Restablecer valores predeterminados"
+
+#: corner-rounder:506 corner-rounder:711
+msgid "About"
+msgstr "Acerca de"
+
+#: corner-rounder:508
+msgid "Quit Corner Rounder"
+msgstr "Salir de Corner Rounder"
+
+#: corner-rounder:510
+msgid "Close"
+msgstr "Cerrar"
+
+#: corner-rounder:587
+msgid "Start silently (used by the autostart entry)"
+msgstr "Iniciar en silencio (usado por la entrada de inicio automático)"
+
+#: corner-rounder:700
+msgid "Rounded corners enabled"
+msgstr "Esquinas redondeadas activadas"
+
+#: corner-rounder:705
+msgid "Settings…"
+msgstr "Configuración…"
+
+#: corner-rounder:717
+msgid "Quit"
+msgstr "Salir"

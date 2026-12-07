@@ -1,0 +1,82 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Deepin en Español
+# This file is distributed under the same license as the corner-rounder package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: corner-rounder 1.0.1\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-27 14:55+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: corner-rounder:385 corner-rounder:424
+msgid "Round your screen's corners with a click-through overlay."
+msgstr ""
+
+#: corner-rounder:386
+msgid "Created by Eli Linares for Deepin En Español"
+msgstr ""
+
+#: corner-rounder:403
+msgid "Corner Rounder Settings"
+msgstr ""
+
+#: corner-rounder:431
+msgid "Enable rounded corners"
+msgstr ""
+
+#: corner-rounder:441
+msgid "Corner radius (px)"
+msgstr ""
+
+#: corner-rounder:455
+msgid "Mask opacity"
+msgstr ""
+
+#: corner-rounder:470
+msgid "Mask color"
+msgstr ""
+
+#: corner-rounder:485
+msgid "Start automatically on login"
+msgstr ""
+
+#: corner-rounder:498
+msgid "Reset to Defaults"
+msgstr ""
+
+#: corner-rounder:506 corner-rounder:711
+msgid "About"
+msgstr ""
+
+#: corner-rounder:508
+msgid "Quit Corner Rounder"
+msgstr ""
+
+#: corner-rounder:510
+msgid "Close"
+msgstr ""
+
+#: corner-rounder:587
+msgid "Start silently (used by the autostart entry)"
+msgstr ""
+
+#: corner-rounder:700
+msgid "Rounded corners enabled"
+msgstr ""
+
+#: corner-rounder:705
+msgid "Settings…"
+msgstr ""
+
+#: corner-rounder:717
+msgid "Quit"
+msgstr ""
