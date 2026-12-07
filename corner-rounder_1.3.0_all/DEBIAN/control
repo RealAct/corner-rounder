@@ -1,5 +1,5 @@
 Package: corner-rounder
-Version: 1.2.8
+Version: 1.3.0
 Section: x11
 Priority: optional
 Architecture: all
@@ -10,4 +10,4 @@ Homepage: https://deepinenespañol.org
 Description: Round your screen's corners with a lightweight overlay
  Corner Rounder draws a transparent, click-through overlay on each of your monitors and paints small opaque masks in the four corners, making your screen appear to have rounded corners - similar to the Displaperture app on macOS.
  .
- Features: adjustable corner radius, mask color and opacity, a system tray icon (with rounded popup-menu corners) for quick toggling, multi-monitor support, an optional autostart-on-login entry, an About dialog, and Spanish translation (auto-detected from the system locale, with English fallback).
+ Features: adjustable corner radius (shared or per corner), the option to turn each corner on or off, mask color and opacity, a system tray icon (with rounded popup-menu corners) for quick toggling, multi-monitor support, an optional autostart-on-login entry, an About dialog, and Spanish translation (auto-detected from the system locale, with English fallback).
