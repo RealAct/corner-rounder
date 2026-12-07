@@ -9,6 +9,14 @@ click-through windows over each corner of each display and paints an
 opaque mask on them, so the screen *looks* rounded. Everything underneath
 stays fully clickable everywhere else on screen.
 
+## What's new in v1.3.1
+
+- **Icon transparency in the Deepin launcher**: the icon's corners no
+  longer show gray squares outside the rounded border in the app
+  launcher. Deepin's launcher draws the SVG icon with Qt, which ignores
+  SVG clip paths, so the gray fill is now drawn as a rounded shape
+  itself. The icon looks exactly the same everywhere else.
+
 ## What's new in v1.3.0
 
 - **Redesigned Settings window**: the app icon and name now sit centered
@@ -115,7 +123,7 @@ have created while recovering from it.
 ## Install
 
 ```bash
-sudo apt install ./corner-rounder_1.3.0_all.deb
+sudo apt install ./corner-rounder_1.3.1_all.deb
 ```
 
 If apt reports missing dependencies, run:
@@ -185,7 +193,7 @@ sudo apt remove corner-rounder
 
 ## Rebuilding from source / adding another language
 
-The full package source tree (`corner-rounder_1.3.0_all/`) and the
+The full package source tree (`corner-rounder_1.3.1_all/`) and the
 translation source (`po/es.po`, plus the extraction template
 `po/corner-rounder.pot`) are included alongside this README.
 
@@ -193,12 +201,12 @@ To add a new language, copy `po/corner-rounder.pot` to e.g. `po/fr.po`,
 fill in the `msgstr` lines, then create the target directory and compile:
 
 ```bash
-mkdir -p corner-rounder_1.3.0_all/usr/share/locale/fr/LC_MESSAGES
-msgfmt po/fr.po -o corner-rounder_1.3.0_all/usr/share/locale/fr/LC_MESSAGES/corner-rounder.mo
+mkdir -p corner-rounder_1.3.1_all/usr/share/locale/fr/LC_MESSAGES
+msgfmt po/fr.po -o corner-rounder_1.3.1_all/usr/share/locale/fr/LC_MESSAGES/corner-rounder.mo
 ```
 
 To rebuild the package after any change:
 
 ```bash
-dpkg-deb --root-owner-group --build corner-rounder_1.3.0_all corner-rounder_1.3.0_all.deb
+dpkg-deb --root-owner-group --build corner-rounder_1.3.1_all corner-rounder_1.3.1_all.deb
 ```

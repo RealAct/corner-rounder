@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <defs>
-    <clipPath id="squircleClip">
-      <rect x="8" y="8" width="112" height="112" rx="28" ry="28"/>
-    </clipPath>
-  </defs>
-  <g clip-path="url(#squircleClip)">
-    <rect x="8" y="8" width="112" height="112" fill="#ABACAC"/>
+  <!-- No clipPath: Qt's SVG renderer (used by Deepin's launcher) ignores
+       clip-path, so the gray fill is itself a rounded rect. -->
+  <g>
+    <rect x="8" y="8" width="112" height="112" rx="28" ry="28" fill="#ABACAC"/>
     <g>
     <path d="M 68.00 40.00 A 20.0 20.0 0 0 1 88.00 60.00"
           fill="none" stroke="#3ea6ff" stroke-width="9.0" stroke-linecap="round"/>

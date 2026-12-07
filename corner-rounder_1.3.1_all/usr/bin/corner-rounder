@@ -495,7 +495,7 @@ def show_about_dialog(parent=None):
         dialog.set_transient_for(parent)
     dialog.set_modal(True)
     dialog.set_program_name("Corner Rounder")
-    dialog.set_version("1.3.0")
+    dialog.set_version("1.3.1")
     dialog.set_comments(_("Round your screen's corners with a click-through overlay."))
     dialog.set_copyright(_("Created by Eli Linares for Deepin En Español"))
     dialog.set_website("https://deepinenespañol.org")
