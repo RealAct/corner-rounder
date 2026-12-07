@@ -9,6 +9,17 @@ click-through windows over each corner of each display and paints an
 opaque mask on them, so the screen *looks* rounded. Everything underneath
 stays fully clickable everywhere else on screen.
 
+## Unreleased (not in a .deb yet)
+
+- **Redesigned Settings window**: the app icon and name now sit centered
+  at the top, and each section (General, Corners, Appearance) is in its
+  own rounded card.
+- **Per-corner control**: a picture of the screen's four corners in
+  Settings; click a corner to turn its rounded mask on or off. Turn off
+  "Same radius for all corners" to give each corner its own radius.
+  Settings saved by older versions keep looking exactly the same.
+- Spanish translation updated for the new labels.
+
 ## What's new in v1.2.8
 
 - **Icon fixed in the Deepin dock**: the icon is now properly installed

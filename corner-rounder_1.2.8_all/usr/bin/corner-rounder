@@ -17,6 +17,7 @@ could ever be affected is a small square in a screen corner - never the
 whole desktop. Do not change this back to full-screen overlay windows.
 """
 
+import copy
 import gettext
 import json
 import locale
@@ -72,6 +73,12 @@ _translation = gettext.translation(
     GETTEXT_DOMAIN, LOCALE_DIR, fallback=True
 )
 _ = _translation.gettext
+
+
+def N_(message):
+    """Mark a string for translation without translating it yet."""
+    return message
+
 # ---------------------------------------------------------------------------
 CONFIG_DIR = os.path.join(GLib.get_user_config_dir(), "corner-rounder")
 CONFIG_FILE = os.path.join(CONFIG_DIR, "config.json")
@@ -86,9 +93,38 @@ DEFAULTS = {
     "color": "#000000",
     "opacity": 1.0,
     "autostart": True,
+    # Per-corner settings. "same_radius" True means every enabled corner
+    # uses the single "radius" value above; False means each corner uses
+    # its own "radius" below. A corner with "enabled" False gets no mask
+    # (and no overlay window) at all.
+    "same_radius": True,
+    "corners": {
+        "tl": {"enabled": True, "radius": 25},
+        "tr": {"enabled": True, "radius": 25},
+        "bl": {"enabled": True, "radius": 25},
+        "br": {"enabled": True, "radius": 25},
+    },
 }
 
 CORNERS = ("tl", "tr", "bl", "br")
+MAX_RADIUS = 150
+
+
+def _clamp_radius(value, fallback):
+    try:
+        return max(0, min(MAX_RADIUS, int(value)))
+    except (TypeError, ValueError):
+        return fallback
+
+
+def corner_radius(cfg, corner):
+    """Effective mask radius (px) for one corner; 0 means no mask there."""
+    info = cfg.get("corners", {}).get(corner, {})
+    if not info.get("enabled", True):
+        return 0
+    if cfg.get("same_radius", True):
+        return int(cfg.get("radius", 25))
+    return int(info.get("radius", cfg.get("radius", 25)))
 
 # CSS applied to the tray's right-click popup menu so it gets rounded
 # corners instead of the theme's default square ones. This is cosmetic
@@ -189,20 +225,34 @@ def log(msg):
 
 
 def load_config():
-    cfg = dict(DEFAULTS)
+    cfg = copy.deepcopy(DEFAULTS)
+    saved_corners = None
     try:
         with open(CONFIG_FILE, "r") as f:
             data = json.load(f)
         if isinstance(data, dict):
-            cfg.update({k: v for k, v in data.items() if k in DEFAULTS})
+            saved_corners = data.get("corners")
+            cfg.update(
+                {k: v for k, v in data.items() if k in DEFAULTS and k != "corners"}
+            )
     except (FileNotFoundError, json.JSONDecodeError, OSError):
         pass
     # Clamp to sane bounds so a corrupt config can never produce a
     # huge overlay window.
-    try:
-        cfg["radius"] = max(0, min(150, int(cfg.get("radius", 25))))
-    except (TypeError, ValueError):
-        cfg["radius"] = 25
+    cfg["radius"] = _clamp_radius(cfg.get("radius", 25), 25)
+    cfg["same_radius"] = bool(cfg.get("same_radius", True))
+    # Per-corner settings: start every corner from the (already clamped)
+    # global radius so configs saved by older versions, which have no
+    # "corners" key, keep looking exactly the same after an upgrade.
+    corners = {}
+    for c in CORNERS:
+        entry = {"enabled": True, "radius": cfg["radius"]}
+        saved = saved_corners.get(c) if isinstance(saved_corners, dict) else None
+        if isinstance(saved, dict):
+            entry["enabled"] = bool(saved.get("enabled", True))
+            entry["radius"] = _clamp_radius(saved.get("radius"), cfg["radius"])
+        corners[c] = entry
+    cfg["corners"] = corners
     return cfg
 
 
@@ -281,7 +331,7 @@ class CornerOverlay(Gtk.Window):
         self.app = app
         self.corner = corner
         self.geo = monitor_geo
-        self.size = max(1, int(app.config.get("radius", 25)))
+        self.size = max(1, corner_radius(app.config, corner))
 
         screen = self.get_screen()
         visual = screen.get_rgba_visual()
@@ -463,12 +513,246 @@ def show_about_dialog(parent=None):
     return dialog
 
 
+ACCENT = "#3ea6ff"
+
+# Look of the settings window: each section sits in its own rounded card.
+# Colors come from the desktop theme's own named colors, so the cards
+# follow light and dark themes instead of hardcoding white.
+SETTINGS_CSS = b"""
+.cr-settings frame.cr-card {
+    background-color: @theme_base_color;
+    border: 1px solid alpha(@theme_fg_color, 0.10);
+    border-radius: 12px;
+    padding: 12px 16px;
+}
+.cr-settings frame.cr-card > border {
+    border-style: none;
+}
+.cr-settings .cr-app-name {
+    font-size: 18pt;
+    font-weight: bold;
+}
+.cr-settings .cr-card-title {
+    font-weight: bold;
+}
+.cr-settings .cr-dim {
+    opacity: 0.7;
+}
+"""
+
+_settings_css_installed = False
+
+
+def install_settings_css():
+    global _settings_css_installed
+    if _settings_css_installed:
+        return
+    screen = Gdk.Screen.get_default()
+    if screen is None:
+        return
+    provider = Gtk.CssProvider()
+    try:
+        provider.load_from_data(SETTINGS_CSS)
+    except Exception:
+        log("corner-rounder: failed to load settings CSS:\n" + traceback.format_exc())
+        return
+    Gtk.StyleContext.add_provider_for_screen(
+        screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+    )
+    _settings_css_installed = True
+
+
+def _rounded_rect_path(cr, x, y, w, h, r):
+    r = max(0.0, min(r, w / 2.0, h / 2.0))
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+
+
+class CornerPreview(Gtk.DrawingArea):
+    """A small picture of a monitor with one clickable tile per corner.
+
+    A blue tile with a white arc means that corner is rounded; a gray tile
+    with a square corner means it is switched off. Clicking a tile toggles
+    that corner. The radius of each enabled corner is written beside it.
+    """
+
+    WIDTH = 300
+    HEIGHT = 136
+    TILE = 44
+    INSET = 12
+
+    def __init__(self, settings):
+        super().__init__()
+        self.settings = settings
+        self.set_size_request(self.WIDTH, self.HEIGHT)
+        self.set_halign(Gtk.Align.CENTER)
+        self.add_events(
+            Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.POINTER_MOTION_MASK
+        )
+        self.connect("draw", self.on_draw)
+        self.connect("button-press-event", self.on_press)
+        self.connect("motion-notify-event", self.on_motion)
+        self.connect("realize", self.on_realize)
+        self._hand = None
+
+    def _tile_rect(self, corner):
+        t, i = self.TILE, self.INSET
+        x = i if corner in ("tl", "bl") else self.WIDTH - i - t
+        y = i if corner in ("tl", "tr") else self.HEIGHT - i - t
+        return x, y, t, t
+
+    def _corner_at(self, x, y):
+        for c in CORNERS:
+            tx, ty, tw, th = self._tile_rect(c)
+            if tx <= x <= tx + tw and ty <= y <= ty + th:
+                return c
+        return None
+
+    def on_realize(self, *_a):
+        try:
+            self._hand = Gdk.Cursor.new_from_name(self.get_display(), "pointer")
+        except Exception:
+            self._hand = None
+
+    def on_motion(self, _w, event):
+        win = self.get_window()
+        if win is not None:
+            win.set_cursor(self._hand if self._corner_at(event.x, event.y) else None)
+        return False
+
+    def on_press(self, _w, event):
+        if event.button != 1:
+            return False
+        corner = self._corner_at(event.x, event.y)
+        if corner is not None:
+            self.settings.toggle_corner(corner)
+        return True
+
+    def on_draw(self, widget, cr):
+        cfg = self.settings.app.config
+        fg = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        w, h = self.WIDTH, self.HEIGHT
+
+        # The "monitor".
+        _rounded_rect_path(cr, 0.5, 0.5, w - 1, h - 1, 12)
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.04)
+        cr.fill_preserve()
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.18)
+        cr.set_line_width(1)
+        cr.set_dash([3, 3])
+        cr.stroke()
+        cr.set_dash([])
+
+        ar, ag, ab = hex_to_rgb(ACCENT)
+        for c in CORNERS:
+            x, y, t, _t = self._tile_rect(c)
+            enabled = cfg["corners"][c]["enabled"]
+            _rounded_rect_path(cr, x, y, t, t, 9)
+            if enabled:
+                cr.set_source_rgb(ar, ag, ab)
+                cr.fill()
+            else:
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.10)
+                cr.fill_preserve()
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.25)
+                cr.set_line_width(1)
+                cr.stroke()
+
+            # Corner glyph: an arc when rounded, a square corner when off.
+            m, L = 12, 18
+            left = c in ("tl", "bl")
+            top = c in ("tl", "tr")
+            cx = x + m if left else x + t - m
+            cy = y + m if top else y + t - m
+            sx = 1 if left else -1
+            sy = 1 if top else -1
+            cr.new_path()
+            cr.set_line_width(2.5)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            if enabled:
+                cr.set_source_rgb(1, 1, 1)
+                cr.move_to(cx, cy + sy * L)
+                cr.curve_to(cx, cy, cx, cy, cx + sx * L, cy)
+            else:
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.55)
+                cr.move_to(cx, cy + sy * L)
+                cr.line_to(cx, cy)
+                cr.line_to(cx + sx * L, cy)
+            cr.stroke()
+
+            # Radius label next to each enabled tile.
+            if enabled:
+                text = "%d px" % corner_radius(cfg, c)
+                cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+                cr.set_font_size(11)
+                ext = cr.text_extents(text)
+                tx = x + t + 8 if left else x - 8 - ext.x_advance
+                ty = y + t / 2 + ext.height / 2
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.6)
+                cr.move_to(tx, ty)
+                cr.show_text(text)
+        return False
+
+
+def _card(title):
+    """A rounded card holding one section of the settings window."""
+    frame = Gtk.Frame()
+    frame.set_shadow_type(Gtk.ShadowType.NONE)
+    frame.get_style_context().add_class("cr-card")
+    inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    lbl = Gtk.Label(label=title)
+    lbl.set_xalign(0)
+    lbl.get_style_context().add_class("cr-card-title")
+    inner.pack_start(lbl, False, False, 0)
+    frame.add(inner)
+    return frame, inner
+
+
+def _switch_row(text, active, handler):
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    lbl = Gtk.Label(label=text)
+    lbl.set_xalign(0)
+    lbl.set_hexpand(True)
+    lbl.set_line_wrap(True)
+    sw = Gtk.Switch()
+    sw.set_valign(Gtk.Align.CENTER)
+    sw.set_active(active)
+    sw.connect("notify::active", handler)
+    row.pack_start(lbl, True, True, 0)
+    row.pack_start(sw, False, False, 0)
+    return row, sw
+
+
+def _radius_scale(value, handler):
+    adj = Gtk.Adjustment(value=value, lower=0, upper=MAX_RADIUS, step_increment=1)
+    scale = Gtk.Scale(orientation=Gtk.Orientation.HORIZONTAL, adjustment=adj)
+    scale.set_digits(0)
+    scale.set_hexpand(True)
+    scale.set_value_pos(Gtk.PositionType.RIGHT)
+    scale.connect("value-changed", handler)
+    return adj, scale
+
+
+CORNER_LABELS = {
+    "tl": N_("Top left"),
+    "tr": N_("Top right"),
+    "bl": N_("Bottom left"),
+    "br": N_("Bottom right"),
+}
+
+
 class SettingsWindow(Gtk.Window):
     def __init__(self, app):
         super().__init__(title=_("Corner Rounder Settings"))
         self.app = app
-        self.set_default_size(380, -1)
-        self.set_border_width(16)
+        install_settings_css()
+        self.get_style_context().add_class("cr-settings")
+        self.set_default_size(420, -1)
+        self.set_border_width(14)
         self.set_resizable(False)
         try:
             self.set_icon_from_file(ICON_PATH)
@@ -480,46 +764,98 @@ class SettingsWindow(Gtk.Window):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add(box)
 
-        header = Gtk.Label()
-        header.set_markup("<b>Corner Rounder</b>")
-        header.set_xalign(0)
-        box.pack_start(header, False, False, 0)
-
+        # --- Header: app icon and name, centered at the top ---------------
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header.set_halign(Gtk.Align.CENTER)
+        icon = Gtk.Image()
+        try:
+            icon.set_from_pixbuf(
+                GdkPixbuf.Pixbuf.new_from_file_at_size(ICON_PATH, 64, 64)
+            )
+        except Exception:
+            icon.set_from_icon_name("corner-rounder", Gtk.IconSize.DIALOG)
+            icon.set_pixel_size(64)
+        header.pack_start(icon, False, False, 0)
+        name = Gtk.Label(label="Corner Rounder")
+        name.get_style_context().add_class("cr-app-name")
+        header.pack_start(name, False, False, 0)
         sub = Gtk.Label(
             label=_("Round your screen's corners with a click-through overlay.")
         )
-        sub.set_xalign(0)
+        sub.set_justify(Gtk.Justification.CENTER)
         sub.set_line_wrap(True)
-        box.pack_start(sub, False, False, 0)
+        sub.set_max_width_chars(48)
+        sub.get_style_context().add_class("cr-dim")
+        header.pack_start(sub, False, False, 0)
+        box.pack_start(header, False, False, 0)
 
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        lbl = Gtk.Label(label=_("Enable rounded corners"))
-        lbl.set_xalign(0)
-        lbl.set_hexpand(True)
-        self.switch = Gtk.Switch()
-        self.switch.set_active(bool(cfg.get("enabled", True)))
-        self.switch.connect("notify::active", self.on_enable_toggle)
-        row.pack_start(lbl, True, True, 0)
-        row.pack_start(self.switch, False, False, 0)
-        box.pack_start(row, False, False, 0)
+        # --- General -------------------------------------------------------
+        card, inner = _card(_("General"))
+        row, self.switch = _switch_row(
+            _("Enable rounded corners"),
+            bool(cfg.get("enabled", True)),
+            self.on_enable_toggle,
+        )
+        inner.pack_start(row, False, False, 0)
+        row, self.autostart_switch = _switch_row(
+            _("Start automatically on login"),
+            bool(cfg.get("autostart", True)),
+            self.on_autostart_toggle,
+        )
+        inner.pack_start(row, False, False, 0)
+        box.pack_start(card, False, False, 0)
 
+        # --- Corners -------------------------------------------------------
+        card, inner = _card(_("Corners"))
+        hint = Gtk.Label(label=_("Click a corner to turn its rounded mask on or off."))
+        hint.set_xalign(0)
+        hint.set_line_wrap(True)
+        hint.get_style_context().add_class("cr-dim")
+        inner.pack_start(hint, False, False, 0)
+        self.preview = CornerPreview(self)
+        inner.pack_start(self.preview, False, False, 4)
+
+        row, self.same_switch = _switch_row(
+            _("Same radius for all corners"),
+            bool(cfg.get("same_radius", True)),
+            self.on_same_radius_toggle,
+        )
+        inner.pack_start(row, False, False, 0)
+
+        # One radius for every corner...
+        self.same_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         rlbl = Gtk.Label(label=_("Corner radius (px)"))
         rlbl.set_xalign(0)
-        box.pack_start(rlbl, False, False, 0)
-        self.radius_adj = Gtk.Adjustment(
-            value=cfg.get("radius", 25), lower=0, upper=150, step_increment=1
+        self.same_box.pack_start(rlbl, False, False, 0)
+        self.radius_adj, self.radius_scale = _radius_scale(
+            cfg.get("radius", 25), self.on_radius_changed
         )
-        self.radius_scale = Gtk.Scale(
-            orientation=Gtk.Orientation.HORIZONTAL, adjustment=self.radius_adj
-        )
-        self.radius_scale.set_digits(0)
-        self.radius_scale.set_value_pos(Gtk.PositionType.RIGHT)
-        self.radius_scale.connect("value-changed", self.on_radius_changed)
-        box.pack_start(self.radius_scale, False, False, 0)
+        self.same_box.pack_start(self.radius_scale, False, False, 0)
+        inner.pack_start(self.same_box, False, False, 0)
 
+        # ...or one per corner.
+        self.each_grid = Gtk.Grid(column_spacing=12, row_spacing=2)
+        self.corner_adjs = {}
+        self.corner_scales = {}
+        for i, c in enumerate(CORNERS):
+            lbl = Gtk.Label(label=_(CORNER_LABELS[c]))
+            lbl.set_xalign(0)
+            adj, scale = _radius_scale(
+                cfg["corners"][c]["radius"],
+                lambda s, c=c: self.on_corner_radius_changed(c, s),
+            )
+            self.corner_adjs[c] = adj
+            self.corner_scales[c] = scale
+            self.each_grid.attach(lbl, 0, i, 1, 1)
+            self.each_grid.attach(scale, 1, i, 1, 1)
+        inner.pack_start(self.each_grid, False, False, 0)
+        box.pack_start(card, False, False, 0)
+
+        # --- Appearance ----------------------------------------------------
+        card, inner = _card(_("Appearance"))
         olbl = Gtk.Label(label=_("Mask opacity"))
         olbl.set_xalign(0)
-        box.pack_start(olbl, False, False, 0)
+        inner.pack_start(olbl, False, False, 0)
         self.opacity_adj = Gtk.Adjustment(
             value=cfg.get("opacity", 1.0) * 100, lower=10, upper=100, step_increment=1
         )
@@ -529,7 +865,7 @@ class SettingsWindow(Gtk.Window):
         self.opacity_scale.set_digits(0)
         self.opacity_scale.set_value_pos(Gtk.PositionType.RIGHT)
         self.opacity_scale.connect("value-changed", self.on_opacity_changed)
-        box.pack_start(self.opacity_scale, False, False, 0)
+        inner.pack_start(self.opacity_scale, False, False, 0)
 
         crow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         clbl = Gtk.Label(label=_("Mask color"))
@@ -542,30 +878,15 @@ class SettingsWindow(Gtk.Window):
         self.color_btn.connect("color-set", self.on_color_changed)
         crow.pack_start(clbl, True, True, 0)
         crow.pack_start(self.color_btn, False, False, 0)
-        box.pack_start(crow, False, False, 0)
+        inner.pack_start(crow, False, False, 0)
+        box.pack_start(card, False, False, 0)
 
-        box.pack_start(Gtk.Separator(), False, False, 4)
-
-        arow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        albl = Gtk.Label(label=_("Start automatically on login"))
-        albl.set_xalign(0)
-        albl.set_hexpand(True)
-        self.autostart_switch = Gtk.Switch()
-        self.autostart_switch.set_active(bool(cfg.get("autostart", True)))
-        self.autostart_switch.connect("notify::active", self.on_autostart_toggle)
-        arow.pack_start(albl, True, True, 0)
-        arow.pack_start(self.autostart_switch, False, False, 0)
-        box.pack_start(arow, False, False, 0)
-
-        box.pack_start(Gtk.Separator(), False, False, 4)
-
+        # --- Buttons -------------------------------------------------------
         reset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         reset_btn = Gtk.Button(label=_("Reset to Defaults"))
         reset_btn.connect("clicked", self.on_reset_defaults)
         reset_row.pack_start(reset_btn, False, False, 0)
         box.pack_start(reset_row, False, False, 0)
-
-        box.pack_start(Gtk.Separator(), False, False, 4)
 
         brow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         about_btn = Gtk.Button(label=_("About"))
@@ -577,9 +898,22 @@ class SettingsWindow(Gtk.Window):
         brow.pack_start(about_btn, False, False, 0)
         brow.pack_end(close_btn, False, False, 0)
         brow.pack_end(quit_btn, False, False, 0)
-        box.pack_start(brow, False, False, 8)
+        box.pack_start(brow, False, False, 0)
 
         self.show_all()
+        self.sync_corner_controls()
+
+    def sync_corner_controls(self):
+        """Show the single radius slider or the four per-corner ones, and
+        grey out the slider of any corner that is switched off."""
+        same = bool(self.app.config.get("same_radius", True))
+        self.same_box.set_visible(same)
+        self.each_grid.set_visible(not same)
+        for c in CORNERS:
+            self.corner_scales[c].set_sensitive(
+                bool(self.app.config["corners"][c]["enabled"])
+            )
+        self.preview.queue_draw()
 
     def on_close(self, *_a):
         self.hide()
@@ -589,9 +923,40 @@ class SettingsWindow(Gtk.Window):
         self.app.config["enabled"] = sw.get_active()
         self.app.persist_and_redraw()
 
+    def toggle_corner(self, corner):
+        info = self.app.config["corners"][corner]
+        info["enabled"] = not info["enabled"]
+        self.app.persist_and_rebuild()
+        self.sync_corner_controls()
+
+    def on_same_radius_toggle(self, sw, _param):
+        same = sw.get_active()
+        cfg = self.app.config
+        if same == cfg.get("same_radius", True):
+            return
+        if not same:
+            # Start every corner from the current shared radius, so turning
+            # this off changes nothing on screen until a slider is moved.
+            for c in CORNERS:
+                cfg["corners"][c]["radius"] = cfg["radius"]
+                self.corner_adjs[c].set_value(cfg["radius"])
+        cfg["same_radius"] = same
+        self.app.persist_and_rebuild()
+        self.sync_corner_controls()
+
     def on_radius_changed(self, scale):
         self.app.config["radius"] = int(scale.get_value())
         self.app.persist_and_rebuild()
+        self.preview.queue_draw()
+
+    def on_corner_radius_changed(self, corner, scale):
+        value = int(scale.get_value())
+        info = self.app.config["corners"][corner]
+        if info["radius"] == value:
+            return
+        info["radius"] = value
+        self.app.persist_and_rebuild()
+        self.preview.queue_draw()
 
     def on_opacity_changed(self, scale):
         self.app.config["opacity"] = scale.get_value() / 100.0
@@ -618,19 +983,26 @@ class SettingsWindow(Gtk.Window):
         overlays are all guaranteed to match even if a widget was already
         sitting at its default value (in which case its own change signal
         would never fire)."""
-        defaults = dict(DEFAULTS)
+        defaults = copy.deepcopy(DEFAULTS)
         self.app.config.update(defaults)
 
         self.switch.set_active(bool(defaults["enabled"]))
+        self.same_switch.set_active(bool(defaults["same_radius"]))
         self.radius_adj.set_value(defaults["radius"])
+        for c in CORNERS:
+            self.corner_adjs[c].set_value(defaults["corners"][c]["radius"])
         self.opacity_adj.set_value(defaults["opacity"] * 100)
         rgba = Gdk.RGBA()
         rgba.parse(defaults["color"])
         self.color_btn.set_rgba(rgba)
         self.autostart_switch.set_active(bool(defaults["autostart"]))
 
+        # Widget handlers above may have written into the config; put the
+        # defaults back in full before saving.
+        self.app.config.update(copy.deepcopy(DEFAULTS))
         self.app.set_autostart(defaults["autostart"])
         self.app.persist_and_rebuild()
+        self.sync_corner_controls()
 
 
 class CornerRounderApp(Gtk.Application):
@@ -696,6 +1068,9 @@ class CornerRounderApp(Gtk.Application):
             monitor = display.get_monitor(i)
             geo = monitor.get_geometry()
             for corner in CORNERS:
+                # Corners switched off (or at 0 px) get no window at all.
+                if corner_radius(self.config, corner) <= 0:
+                    continue
                 overlay = CornerOverlay(geo, corner, self)
                 overlay.show_all()
                 overlay.refresh()

@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: corner-rounder 1.0.1\n"
+"Project-Id-Version: corner-rounder 1.2.8\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-27 14:55+0000\n"
+"POT-Creation-Date: 2026-12-07 19:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,66 +17,102 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: corner-rounder:385 corner-rounder:424
+#: corner-rounder:499 corner-rounder:783
 msgid "Round your screen's corners with a click-through overlay."
 msgstr ""
 
-#: corner-rounder:386
+#: corner-rounder:500
 msgid "Created by Eli Linares for Deepin En Español"
 msgstr ""
 
-#: corner-rounder:403
+#: corner-rounder:741
+msgid "Top left"
+msgstr ""
+
+#: corner-rounder:742
+msgid "Top right"
+msgstr ""
+
+#: corner-rounder:743
+msgid "Bottom left"
+msgstr ""
+
+#: corner-rounder:744
+msgid "Bottom right"
+msgstr ""
+
+#: corner-rounder:750
 msgid "Corner Rounder Settings"
 msgstr ""
 
-#: corner-rounder:431
+#: corner-rounder:793
+msgid "General"
+msgstr ""
+
+#: corner-rounder:795
 msgid "Enable rounded corners"
 msgstr ""
 
-#: corner-rounder:441
-msgid "Corner radius (px)"
-msgstr ""
-
-#: corner-rounder:455
-msgid "Mask opacity"
-msgstr ""
-
-#: corner-rounder:470
-msgid "Mask color"
-msgstr ""
-
-#: corner-rounder:485
+#: corner-rounder:801
 msgid "Start automatically on login"
 msgstr ""
 
-#: corner-rounder:498
+#: corner-rounder:809
+msgid "Corners"
+msgstr ""
+
+#: corner-rounder:810
+msgid "Click a corner to turn its rounded mask on or off."
+msgstr ""
+
+#: corner-rounder:819
+msgid "Same radius for all corners"
+msgstr ""
+
+#: corner-rounder:827
+msgid "Corner radius (px)"
+msgstr ""
+
+#: corner-rounder:855
+msgid "Appearance"
+msgstr ""
+
+#: corner-rounder:856
+msgid "Mask opacity"
+msgstr ""
+
+#: corner-rounder:871
+msgid "Mask color"
+msgstr ""
+
+#: corner-rounder:886
 msgid "Reset to Defaults"
 msgstr ""
 
-#: corner-rounder:506 corner-rounder:711
+#: corner-rounder:892 corner-rounder:1151
 msgid "About"
 msgstr ""
 
-#: corner-rounder:508
+#: corner-rounder:894
 msgid "Quit Corner Rounder"
 msgstr ""
 
-#: corner-rounder:510
+#: corner-rounder:896
 msgid "Close"
 msgstr ""
 
-#: corner-rounder:587
+#: corner-rounder:1024
 msgid "Start silently (used by the autostart entry)"
 msgstr ""
 
-#: corner-rounder:700
+#: corner-rounder:1140
 msgid "Rounded corners enabled"
 msgstr ""
 
-#: corner-rounder:705
+#: corner-rounder:1145
 msgid "Settings…"
 msgstr ""
 
-#: corner-rounder:717
+#: corner-rounder:1157
 msgid "Quit"
 msgstr ""
