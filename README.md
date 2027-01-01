@@ -9,6 +9,17 @@ click-through windows over each corner of each display and paints an
 opaque mask on them, so the screen *looks* rounded. Everything underneath
 stays fully clickable everywhere else on screen.
 
+## What's new in v1.3.2
+
+- **Light mode is followed correctly**: the app no longer stays dark when
+  Deepin is set to Light. It now asks Deepin's Appearance service for the
+  current mode (Light, Dark or Auto) instead of relying on the GTK theme
+  name, which can be left on `deepin-dark`, and it switches live if you
+  change the mode while Settings is open.
+- **Readable dark theme**: cards, buttons, switches, sliders and text now
+  have their own colors in both modes, so each container and control
+  stands out from the window background.
+
 ## What's new in v1.3.1
 
 - **Icon transparency in the Deepin launcher**: the icon's corners no
@@ -123,7 +134,7 @@ have created while recovering from it.
 ## Install
 
 ```bash
-sudo apt install ./corner-rounder_1.3.1_all.deb
+sudo apt install ./corner-rounder_1.3.2_all.deb
 ```
 
 If apt reports missing dependencies, run:
@@ -193,7 +204,7 @@ sudo apt remove corner-rounder
 
 ## Rebuilding from source / adding another language
 
-The full package source tree (`corner-rounder_1.3.1_all/`) and the
+The full package source tree (`corner-rounder_1.3.2_all/`) and the
 translation source (`po/es.po`, plus the extraction template
 `po/corner-rounder.pot`) are included alongside this README.
 
@@ -201,12 +212,12 @@ To add a new language, copy `po/corner-rounder.pot` to e.g. `po/fr.po`,
 fill in the `msgstr` lines, then create the target directory and compile:
 
 ```bash
-mkdir -p corner-rounder_1.3.1_all/usr/share/locale/fr/LC_MESSAGES
-msgfmt po/fr.po -o corner-rounder_1.3.1_all/usr/share/locale/fr/LC_MESSAGES/corner-rounder.mo
+mkdir -p corner-rounder_1.3.2_all/usr/share/locale/fr/LC_MESSAGES
+msgfmt po/fr.po -o corner-rounder_1.3.2_all/usr/share/locale/fr/LC_MESSAGES/corner-rounder.mo
 ```
 
 To rebuild the package after any change:
 
 ```bash
-dpkg-deb --root-owner-group --build corner-rounder_1.3.1_all corner-rounder_1.3.1_all.deb
+dpkg-deb --root-owner-group --build corner-rounder_1.3.2_all corner-rounder_1.3.2_all.deb
 ```
