@@ -491,6 +491,7 @@ def _style_about_credits(dialog):
 
 def show_about_dialog(parent=None):
     dialog = Gtk.AboutDialog()
+    dialog.get_style_context().add_class("cr-window")
     if parent is not None:
         dialog.set_transient_for(parent)
     dialog.set_modal(True)
@@ -515,51 +516,319 @@ def show_about_dialog(parent=None):
 
 ACCENT = "#3ea6ff"
 
-# Look of the settings window: each section sits in its own rounded card.
-# Colors come from the desktop theme's own named colors, so the cards
-# follow light and dark themes instead of hardcoding white.
-SETTINGS_CSS = b"""
-.cr-settings frame.cr-card {
-    background-color: @theme_base_color;
-    border: 1px solid alpha(@theme_fg_color, 0.10);
+# --- Light / dark ----------------------------------------------------------
+# GTK alone cannot be trusted to know Deepin's current mode: after switching
+# Deepin to Light, GTK apps can still be told to use the "deepin-dark" theme,
+# so the window came up dark under a light title bar. Deepin's own Appearance
+# service is asked instead, and GTK's theme is only a fallback for desktops
+# that don't have that service.
+#
+# (bus name, object path, interface): Deepin 23 and later, then Deepin 20.
+APPEARANCE_SERVICES = (
+    (
+        "org.deepin.dde.Appearance1",
+        "/org/deepin/dde/Appearance1",
+        "org.deepin.dde.Appearance1",
+    ),
+    (
+        "com.deepin.daemon.Appearance",
+        "/com/deepin/daemon/Appearance",
+        "com.deepin.daemon.Appearance",
+    ),
+)
+
+# Colors of our own windows. They are spelled out rather than taken from the
+# desktop theme because deepin-dark uses one single color for window, card
+# and button backgrounds, which made them impossible to tell apart.
+PALETTES = {
+    False: {
+        "window": "#f3f4f6",
+        "card": "#ffffff",
+        "card_border": "#dfe2e7",
+        "text": "#25282c",
+        "button": "#ffffff",
+        "button_hover": "#eceff3",
+        "button_border": "#cfd4da",
+        "trough": "#d3d7dd",
+        "knob_border": "#b9bfc7",
+    },
+    True: {
+        "window": "#222428",
+        "card": "#2d3035",
+        "card_border": "#3f434a",
+        "text": "#f0f1f3",
+        "button": "#3c4047",
+        "button_hover": "#484d55",
+        "button_border": "#545962",
+        "trough": "#50555e",
+        "knob_border": "#f8f8f7",
+    },
+}
+
+WINDOW_CSS = """
+.cr-window,
+.cr-window.background {
+    background-color: @cr_window;
+    background-image: none;
+    color: @cr_text;
+}
+.cr-window label {
+    color: @cr_text;
+}
+.cr-window frame.cr-card {
+    background-color: @cr_card;
+    border: 1px solid @cr_card_border;
     border-radius: 12px;
     padding: 12px 16px;
 }
-.cr-settings frame.cr-card > border {
+.cr-window frame.cr-card > border {
     border-style: none;
 }
-.cr-settings .cr-app-name {
+.cr-window viewport,
+.cr-window viewport > * {
+    background-color: @cr_card;
+}
+.cr-window .cr-app-name {
     font-size: 18pt;
     font-weight: bold;
 }
-.cr-settings .cr-card-title {
+.cr-window .cr-card-title {
     font-weight: bold;
 }
-.cr-settings .cr-dim {
+.cr-window .cr-dim {
     opacity: 0.7;
+}
+.cr-window button {
+    background-color: @cr_button;
+    background-image: none;
+    border: 1px solid @cr_button_border;
+    border-radius: 6px;
+    box-shadow: none;
+    text-shadow: none;
+    color: @cr_text;
+    padding: 4px 12px;
+}
+.cr-window button:hover,
+.cr-window button:active,
+.cr-window button:checked {
+    background-color: @cr_button_hover;
+}
+.cr-window button:focus {
+    border-color: @cr_accent;
+}
+.cr-window button.color {
+    padding: 4px;
+}
+.cr-window switch {
+    background-color: @cr_trough;
+    background-image: none;
+    border: none;
+    border-radius: 12px;
+    box-shadow: none;
+    color: transparent;
+    font-size: 0;
+    min-width: 44px;
+    min-height: 24px;
+}
+.cr-window switch:checked {
+    background-color: @cr_accent;
+    background-image: none;
+}
+.cr-window switch slider {
+    background-color: #ffffff;
+    background-image: none;
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px alpha(black, 0.3);
+    margin: 2px;
+    min-width: 20px;
+    min-height: 20px;
+}
+.cr-window scale trough {
+    background-color: @cr_trough;
+    background-image: none;
+    border: none;
+    border-radius: 2px;
+    min-height: 4px;
+}
+.cr-window scale highlight {
+    background-color: @cr_accent;
+    background-image: none;
+    border: none;
+    border-radius: 2px;
+    min-height: 4px;
+}
+.cr-window scale slider {
+    background-color: #ffffff;
+    background-image: none;
+    border: 1px solid @cr_knob_border;
+    border-radius: 9px;
+    box-shadow: 0 1px 2px alpha(black, 0.3);
+    margin: -7px;
+    min-width: 16px;
+    min-height: 16px;
+}
+.cr-window scale value {
+    color: @cr_text;
+    margin-left: 10px;
+}
+.cr-window scale:disabled {
+    opacity: 0.45;
 }
 """
 
-_settings_css_installed = False
+
+def _mode_from_theme_name(name):
+    """True for a dark theme name, False for a light one, None if unclear."""
+    name = (name or "").lower()
+    if name.endswith("dark"):
+        return True
+    if name == "deepin" or name.endswith("light"):
+        return False
+    return None
 
 
-def install_settings_css():
-    global _settings_css_installed
-    if _settings_css_installed:
-        return
-    screen = Gdk.Screen.get_default()
-    if screen is None:
-        return
-    provider = Gtk.CssProvider()
-    try:
-        provider.load_from_data(SETTINGS_CSS)
-    except Exception:
-        log("corner-rounder: failed to load settings CSS:\n" + traceback.format_exc())
-        return
-    Gtk.StyleContext.add_provider_for_screen(
-        screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-    )
-    _settings_css_installed = True
+class ThemeManager:
+    """Keeps our windows in the desktop's current light or dark mode."""
+
+    # Deepin announces a switch piece by piece; wait for it to settle.
+    SETTLE_MS = 300
+
+    def __init__(self, on_change=None):
+        self.dark = None
+        self._on_change = on_change
+        self._pending = 0
+        self._applying = False
+        self._provider = None
+        self._bus = None
+        self._gtk = Gtk.Settings.get_default()
+
+        try:
+            self._bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            for name, path, _iface in APPEARANCE_SERVICES:
+                # Any signal at all from the service (Changed,
+                # PropertiesChanged) is a cue to look again.
+                self._bus.signal_subscribe(
+                    name, None, None, path, None,
+                    Gio.DBusSignalFlags.NONE, self._queue_update,
+                )
+                # At login we may be running before the service is.
+                Gio.bus_watch_name_on_connection(
+                    self._bus, name, Gio.BusNameWatcherFlags.NONE,
+                    self._queue_update, None,
+                )
+        except Exception:
+            log("corner-rounder: cannot watch Deepin's appearance service:\n"
+                + traceback.format_exc())
+        if self._gtk is not None:
+            for prop in ("gtk-theme-name", "gtk-application-prefer-dark-theme"):
+                self._gtk.connect("notify::" + prop, self._on_gtk_notify)
+        self.update()
+
+    def _on_gtk_notify(self, *_a):
+        if not self._applying:
+            self._queue_update()
+
+    def _queue_update(self, *_a):
+        if self._pending:
+            GLib.source_remove(self._pending)
+        self._pending = GLib.timeout_add(self.SETTLE_MS, self._on_settled)
+
+    def _on_settled(self):
+        self._pending = 0
+        self.update()
+        return GLib.SOURCE_REMOVE
+
+    def _service_property(self, service, prop):
+        name, path, iface = service
+        try:
+            reply = self._bus.call_sync(
+                name, path, "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", (iface, prop)),
+                GLib.VariantType("(v)"),
+                Gio.DBusCallFlags.NO_AUTO_START, 500, None,
+            )
+            value = reply.unpack()[0]
+            return value if isinstance(value, str) else None
+        except GLib.Error:
+            return None  # no such service or property here
+
+    def _deepin_mode(self):
+        if self._bus is None:
+            return None
+        for service in APPEARANCE_SERVICES:
+            # "<theme>.light" / "<theme>.dark" when the user picked a mode;
+            # no suffix in automatic mode, where GtkTheme says which of the
+            # two is showing right now.
+            for prop in ("GlobalTheme", "GtkTheme"):
+                mode = _mode_from_theme_name(self._service_property(service, prop))
+                if mode is not None:
+                    return mode
+        return None
+
+    def _gtk_mode(self):
+        if self._gtk is None:
+            return False
+        if self._gtk.get_property("gtk-application-prefer-dark-theme"):
+            return True
+        return bool(_mode_from_theme_name(self._gtk.get_property("gtk-theme-name")))
+
+    def update(self):
+        dark = self._deepin_mode()
+        if dark is not None:
+            self._align_gtk(dark)
+        else:
+            dark = self._gtk_mode()
+        if dark != self.dark:
+            self.dark = dark
+            self._load_css()
+            if self._on_change is not None:
+                self._on_change()
+
+    def _align_gtk(self, dark):
+        """Point GTK (in this process only) at the matching theme, so that
+        the tray menu and the color chooser follow the mode as well."""
+        if self._gtk is None:
+            return
+        name = self._gtk.get_property("gtk-theme-name") or ""
+        prefer_dark = dark
+        if name in ("deepin", "deepin-dark"):
+            # Two separate themes; the "prefer dark" variant of deepin-dark
+            # is nearly black, and deepin has one that isn't light.
+            name = "deepin-dark" if dark else "deepin"
+            prefer_dark = False
+        elif not dark and name.lower().endswith("-dark"):
+            name = name[: -len("-dark")]
+        wanted = {
+            "gtk-theme-name": name,
+            "gtk-application-prefer-dark-theme": prefer_dark,
+        }
+        self._applying = True
+        try:
+            for prop, value in wanted.items():
+                if self._gtk.get_property(prop) != value:
+                    self._gtk.set_property(prop, value)
+        finally:
+            self._applying = False
+
+    def _load_css(self):
+        screen = Gdk.Screen.get_default()
+        if screen is None:
+            return
+        colors = dict(PALETTES[self.dark], accent=ACCENT)
+        css = "".join(
+            "@define-color cr_%s %s;\n" % item for item in colors.items()
+        ) + WINDOW_CSS
+        try:
+            if self._provider is None:
+                self._provider = Gtk.CssProvider()
+                # USER priority for the same reason as TRAY_MENU_CSS.
+                Gtk.StyleContext.add_provider_for_screen(
+                    screen, self._provider, Gtk.STYLE_PROVIDER_PRIORITY_USER
+                )
+            self._provider.load_from_data(css.encode("utf-8"))
+        except Exception:
+            log("corner-rounder: failed to load window CSS:\n" + traceback.format_exc())
 
 
 def _rounded_rect_path(cr, x, y, w, h, r):
@@ -639,9 +908,9 @@ class CornerPreview(Gtk.DrawingArea):
 
         # The "monitor".
         _rounded_rect_path(cr, 0.5, 0.5, w - 1, h - 1, 12)
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.04)
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.05)
         cr.fill_preserve()
-        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.18)
+        cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.30)
         cr.set_line_width(1)
         cr.set_dash([3, 3])
         cr.stroke()
@@ -692,7 +961,7 @@ class CornerPreview(Gtk.DrawingArea):
                 ext = cr.text_extents(text)
                 tx = x + t + 8 if left else x - 8 - ext.x_advance
                 ty = y + t / 2 + ext.height / 2
-                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.6)
+                cr.set_source_rgba(fg.red, fg.green, fg.blue, 0.75)
                 cr.move_to(tx, ty)
                 cr.show_text(text)
         return False
@@ -749,8 +1018,7 @@ class SettingsWindow(Gtk.Window):
     def __init__(self, app):
         super().__init__(title=_("Corner Rounder Settings"))
         self.app = app
-        install_settings_css()
-        self.get_style_context().add_class("cr-settings")
+        self.get_style_context().add_class("cr-window")
         self.set_default_size(420, -1)
         self.set_border_width(14)
         self.set_resizable(False)
@@ -1015,6 +1283,7 @@ class CornerRounderApp(Gtk.Application):
         self.overlays = []
         self.settings_window = None
         self.tray = None
+        self.theme = None
         self.show_settings_on_activate = True
         self.add_main_option(
             "autostart",
@@ -1035,6 +1304,12 @@ class CornerRounderApp(Gtk.Application):
     def do_startup(self):
         Gtk.Application.do_startup(self)
         install_menu_css()
+        self.theme = ThemeManager(self.on_theme_changed)
+
+    def on_theme_changed(self):
+        # The corner picture is painted by hand, so it needs a nudge.
+        if self.settings_window is not None:
+            self.settings_window.preview.queue_draw()
 
     def do_activate(self):
         if not self.overlays:
@@ -1168,6 +1443,8 @@ class CornerRounderApp(Gtk.Application):
             self.settings_window.switch.set_active(item.get_active())
 
     def show_settings(self):
+        if self.theme is not None:
+            self.theme.update()
         if self.settings_window is None:
             self.settings_window = SettingsWindow(self)
         self.settings_window.present()

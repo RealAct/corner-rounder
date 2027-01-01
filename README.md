@@ -9,6 +9,17 @@ click-through windows over each corner of each display and paints an
 opaque mask on them, so the screen *looks* rounded. Everything underneath
 stays fully clickable everywhere else on screen.
 
+## Unreleased
+
+- **Light mode is followed correctly**: the app no longer stays dark when
+  Deepin is set to Light. It now asks Deepin's Appearance service for the
+  current mode (Light, Dark or Auto) instead of relying on the GTK theme
+  name, which can be left on `deepin-dark`, and it switches live if you
+  change the mode while Settings is open.
+- **Readable dark theme**: cards, buttons, switches, sliders and text now
+  have their own colors in both modes, so each container and control
+  stands out from the window background.
+
 ## What's new in v1.3.1
 
 - **Icon transparency in the Deepin launcher**: the icon's corners no
